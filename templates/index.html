@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Booking Form</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏨 Hotel Booking System</h1>
+            <p>Reserve your perfect stay</p>
+        </div>
+
+        <form id="bookingForm" class="booking-form">
+            <div class="form-group">
+                <label for="full_name">Full Name *</label>
+                <input type="text" id="full_name" name="full_name" placeholder="Enter your full name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address *</label>
+                <input type="email" id="email" name="email" placeholder="example@email.com" required>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Phone Number *</label>
+                <input type="tel" id="phone" name="phone" placeholder="+1 (555) 123-4567" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="checkin_date">Check-in Date *</label>
+                    <input type="date" id="checkin_date" name="checkin_date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="checkout_date">Check-out Date *</label>
+                    <input type="date" id="checkout_date" name="checkout_date" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="room_type">Room Type *</label>
+                    <select id="room_type" name="room_type" required>
+                        <option value="">Select room type</option>
+                        <option value="single">Single Room</option>
+                        <option value="double">Double Room</option>
+                        <option value="suite">Suite</option>
+                        <option value="deluxe">Deluxe Suite</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="num_guests">Number of Guests *</label>
+                    <input type="number" id="num_guests" name="num_guests" min="1" max="10" value="1" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="special_requests">Special Requests</label>
+                <textarea id="special_requests" name="special_requests" placeholder="Any special requests? (Optional)" rows="4"></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit">Book Now</button>
+        </form>
+
+        <div id="message" class="message"></div>
+
+        <div class="bookings-section">
+            <h2>Recent Bookings</h2>
+            <button type="button" onclick="loadBookings()" class="btn-refresh">Refresh</button>
+            <div id="bookingsList"></div>
+        </div>
+    </div>
+
+    <script>
+        // Handle form submission
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = {
+                full_name: document.getElementById('full_name').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                checkin_date: document.getElementById('checkin_date').value,
+                checkout_date: document.getElementById('checkout_date').value,
+                room_type: document.getElementById('room_type').value,
+                num_guests: parseInt(document.getElementById('num_guests').value),
+                special_requests: document.getElementById('special_requests').value || null
+            };
+
+            try {
+                const response = await fetch('/book', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+                const messageDiv = document.getElementById('message');
+
+                if (data.success) {
+                    messageDiv.className = 'message success';
+                    messageDiv.innerHTML = `
+                        <h3>✓ Success!</h3>
+                        <p>${data.message}</p>
+                        <p>Booking ID: <strong>${data.booking_id}</strong></p>
+                    `;
+                    document.getElementById('bookingForm').reset();
+                    loadBookings();
+                } else {
+                    messageDiv.className = 'message error';
+                    messageDiv.innerHTML = `
+                        <h3>✗ Error</h3>
+                        <p>${data.message}</p>
+                    `;
+                }
+            } catch (error) {
+                const messageDiv = document.getElementById('message');
+                messageDiv.className = 'message error';
+                messageDiv.innerHTML = `
+                    <h3>✗ Error</h3>
+                    <p>Network error: ${error.message}</p>
+                `;
+            }
+        });
+
+        // Set minimum check-out date to today
+        document.getElementById('checkin_date').addEventListener('change', (e) => {
+            const checkoutDateInput = document.getElementById('checkout_date');
+            checkoutDateInput.min = e.target.value;
+        });
+
+        // Set minimum check-in date to today
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('checkin_date').min = today;
+
+        // Load all bookings
+        async function loadBookings() {
+            try {
+                const response = await fetch('/api/bookings');
+                const data = await response.json();
+
+                if (data.success) {
+                    const bookings = data.data;
+                    let html = '';
+
+                    if (bookings.length === 0) {
+                        html = '<p>No bookings yet</p>';
+                    } else {
+                        bookings.forEach(booking => {
+                            html += `
+                                <div class="booking-card">
+                                    <h3>${booking.full_name}</h3>
+                                    <p><strong>Email:</strong> ${booking.email}</p>
+                                    <p><strong>Phone:</strong> ${booking.phone}</p>
+                                    <p><strong>Check-in:</strong> ${booking.checkin_date}</p>
+                                    <p><strong>Check-out:</strong> ${booking.checkout_date}</p>
+                                    <p><strong>Room Type:</strong> ${booking.room_type}</p>
+                                    <p><strong>Guests:</strong> ${booking.num_guests}</p>
+                                    ${booking.special_requests ? `<p><strong>Requests:</strong> ${booking.special_requests}</p>` : ''}
+                                    <p class="booking-id">ID: ${booking._id}</p>
+                                </div>
+                            `;
+                        });
+                    }
+                    document.getElementById('bookingsList').innerHTML = html;
+                }
+            } catch (error) {
+                console.error('Error loading bookings:', error);
+            }
+        }
+
+        // Load bookings on page load
+        window.addEventListener('load', loadBookings);
+    </script>
+</body>
+</html>
